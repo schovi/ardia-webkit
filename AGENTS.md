@@ -26,8 +26,7 @@ For the architecture and the test tooling, read `docs/agent-brief.md`.
   `role: "review"`, `mode: "async"`, and a new `clientRequestId` per round. Tell it to review only and edit
   nothing, and give it the full brief each round (it doesn't share your context). It reads more than it runs:
   reproduce each finding before fixing it.
-- **No git worktrees, ever.** Everyone works in this checkout.
-- **Commit straight to `main`.** Stage only your own hunks (`git add -p` or explicit paths), never
+- **Stage safely.** Stage only your own hunks (`git add -p` or explicit paths), never
   someone else's work in progress. Never stage with `git apply --unidiff-zero`: it drops hunks into the wrong
   place (it once committed an `ACClient.mm` that didn't compile). Check `git diff --cached` reads as you meant.
   The index and the working tree are shared with every other session, so commit the index, never with paths:
@@ -46,6 +45,25 @@ For the architecture and the test tooling, read `docs/agent-brief.md`.
 - **Progress reports.** Keep them short and plain: what shipped, what's left, what needs the owner.
 - **Clean up.** Quit your test instances, stop the servers and background jobs you started, and never
   kill processes you didn't start.
+
+## Branches and pushing
+
+**A task is done only when its commits are on GitHub.** Several agents can share this checkout, and more than one Mac uses the repo.
+
+1. **Start:** `git fetch origin && git merge --ff-only origin/webkit`. If it diverged: `git pull --rebase origin webkit`.
+2. **Small change:** work in the shared checkout.
+3. **Bigger or unfinished work:** use a worktree.
+   - In a T3 thread: `t3_worktree_handoff` with `baseRef` `origin/webkit` and `startFromOrigin: true`, as the last call of the turn. Never run `git worktree add` by hand there.
+   - Child agents that edit in parallel: `delegate_task` with `isolation: "worktree"`.
+   - Outside T3: `git worktree add --no-track ../ardia-webkit-<topic> -b <branch> origin/webkit`.
+4. **Commit** each finished piece once its checks pass. Stage only your own paths. In the shared checkout, no `git add -A`, `git stash`, `git reset`, `git checkout`, or `git switch`.
+5. **Push** right after each commit, without asking.
+   - `webkit`: `git push origin HEAD:webkit`. Never force-push it.
+   - Another branch: `git push -u --force-with-lease --force-if-includes origin <branch>`. Start the subject of unfinished work with `WIP:`.
+6. **Finish a branch:** rebase it on `origin/webkit`, run the checks, push it to `webkit`. Then remove the worktree and branch your task created, if they are clean.
+7. **Before the final answer:** nothing of yours is uncommitted or unpushed. If a push failed, say so first.
+
+This checkout works on `webkit`. A push there deploys nothing. A push to `main` runs the deploy workflow, and `upstream` is someone else's repo: push to either only when the user asks.
 
 ## Hard rules
 - **No comments in code.** Don't write comments in any source, script or config file (`//`, `/* */`, `#`,
@@ -99,7 +117,7 @@ For the architecture and the test tooling, read `docs/agent-brief.md`.
   the PR's branch (no new branch), reproduce the failure on this Mac, build and exercise the fix in a hidden
   instance, fix what's wrong on top of Bonzai's commits, then babysit and merge. The full send is the owner's
   OK to merge that PR; `merge_fix` still needs its own OK. This file's rules beat the skill's where they
-  differ: no worktrees, hidden instances only, verify in proportion. A Bonzai PR with no linked issue gets
+  differ: hidden instances only, verify in proportion. A Bonzai PR with no linked issue gets
   one opened and linked first. The merged fix ships in the next nightly.
 - **Local crashes still get fixed without asking.** When `crash.log` shows up in the repo root or a crash report
   appears, find the cause and fix it. Check the binary UUID against the current build first (older builds are

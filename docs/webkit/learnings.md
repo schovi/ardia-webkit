@@ -135,4 +135,4 @@ The workflow from Ardia's `AGENTS.md` is worth copying:
 2. **Codex as a second opinion** on risky logic (races, lifetimes, security), before and after the change. It reviews only and never edits.
 3. **Parity checklist as source of truth.** `docs/dia-feature-parity.md` lists every feature. `docs/dia-spec.md` holds values measured from Dia (colors, sizes, animation timings in frames).
 4. **Verify in hidden instances.** Test builds launch in the background with throwaway data dirs, and no focus steal. Checks use in-process snapshots.
-5. **Commit straight to `main`.** No worktrees. Each agent stages only its own hunks.
+5. **Branches, worktrees and pushes** follow `AGENTS.md`. Each agent stages only its own hunks.
